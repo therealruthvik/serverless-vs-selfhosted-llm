@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-vllm
+  labels:
+    app: {{ .Release.Name }}-vllm
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-vllm
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-vllm
+    spec:
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: vllm
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command:
+            - python3
+            - -m
+            - vllm.entrypoints.openai.api_server
+            - --model={{ .Values.model.id }}
+            - --tokenizer-mode={{ .Values.model.tokenizerMode }}
+            - --max-model-len={{ .Values.model.maxModelLen }}
+            - --gpu-memory-utilization={{ .Values.model.gpuMemoryUtilization }}
+            - --dtype={{ .Values.model.dtype }}
+            - --host=0.0.0.0
+            - --port=8000
+          env:
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.hfSecretName }}
+                  key: HF_TOKEN
+            - name: HF_HUB_ENABLE_HF_TRANSFER
+              value: "1"
+            - name: HUGGING_FACE_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.hfSecretName }}
+                  key: HF_TOKEN
+          ports:
+            - containerPort: 8000
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 120  # model load takes time
+            periodSeconds: 10
+            failureThreshold: 30
+          volumeMounts:
+            - name: hf-cache
+              mountPath: {{ .Values.persistence.mountPath }}
+            - name: shm
+              mountPath: /dev/shm  # required for vLLM tensor parallel
+      volumes:
+        - name: hf-cache
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-hf-cache
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 8Gi

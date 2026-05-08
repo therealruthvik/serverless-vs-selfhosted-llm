@@ -1,0 +1,52 @@
+# helm/vllm/values.yaml
+# vLLM inference server on EKS GPU node
+
+replicaCount: 1
+
+image:
+  repository: vllm/vllm-openai
+  tag: v0.6.4.post1
+  pullPolicy: IfNotPresent
+
+model:
+  id: solidrust/Mistral-7B-Instruct-v0.3-AWQ
+  tokenizerMode: auto
+  maxModelLen: 4096
+  gpuMemoryUtilization: "0.90"
+  dtype: float16
+
+# HF token secret — create with:
+# kubectl create secret generic hf-secret --from-literal=HF_TOKEN=hf_xxx
+hfSecretName: hf-secret
+
+resources:
+  limits:
+    nvidia.com/gpu: 1
+    memory: 14Gi
+  requests:
+    nvidia.com/gpu: 1
+    memory: 12Gi
+    cpu: "2"
+
+# Schedule on GPU nodes only
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+
+nodeSelector:
+  role: gpu
+
+service:
+  type: ClusterIP
+  port: 8000
+
+# For benchmarking, expose via LoadBalancer
+# Change to LoadBalancer to get external IP
+serviceType: LoadBalancer
+
+persistence:
+  enabled: true
+  size: 50Gi
+  storageClass: gp2
+  mountPath: /root/.cache/huggingface

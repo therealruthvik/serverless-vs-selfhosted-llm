@@ -1,0 +1,15 @@
+{
+  "endpoint": "https://therealruthvik--llm-inference-bench-llmserver-generate-dev.modal.run",
+  "model": "mistralai/Mistral-7B-Instruct-v0.3",
+  "gpu": "A10G",
+  "cold_start_e2e_ms": 4931.27,
+  "cold_start_inference_ms": 4396.47,
+  "warm_latency_ms": {
+    "p50": 4286.92,
+    "p95": 4348.48,
+    "min": 4269.11,
+    "max": 4348.48
+  },
+  "throughput_tok_per_sec": 29.7,
+  "cost_per_1k_tokens_usd": 0.0102
+}
